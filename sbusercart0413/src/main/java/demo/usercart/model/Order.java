@@ -19,6 +19,8 @@ public class Order {
     private LocalDateTime orderTime;
 
     private Integer totalPrice;
+    
+    private String status;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, targetEntity=OrderItem.class, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();

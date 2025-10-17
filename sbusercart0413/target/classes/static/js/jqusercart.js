@@ -7,19 +7,24 @@ let priceSortOrder = 'default'; // asc, desc, default
 // 分頁相關變數
 let currentPage = 1;
 const pageSize = 8; // 每頁顯示幾個產品
-
+// 送出訂單
 function submitOrder() {
 	if (!isLoggedIn) {
 		alert("請先登入！");
 		return;
 	}
 
-	const username = $('#username').val();
+	//const username = $('#username').val();
+	const username = sessionStorage.getItem("username");
+	if (!username) {
+		alert("使用者資訊錯誤，請重新登入");
+		return;
+	}
 	const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-	console.log('total:' + total);
 	const order = {
 		username: username,
 		totalPrice: total,
+		status: "處理中",
 		items: cart.map(p => ({
 			pid: p.id,
 			productTitle: p.title,
@@ -44,7 +49,7 @@ function submitOrder() {
 		}
 	});
 }
-
+// 購物車
 function updateCart() {
 	$('#cartItems').empty();
 	let total = 0;
@@ -70,7 +75,7 @@ function updateCart() {
 	$('#totalPrice').text(total);
 }
 
-
+// 刪除購物車商品
 function removeFromCart(index) {
 	if (confirm("確定要將此商品從購物車中移除嗎？")) {
 		cart.splice(index, 1); // 從購物車陣列中移除指定 index 的項目
@@ -80,12 +85,7 @@ function removeFromCart(index) {
 
 function start() {
 	isLoggedIn = false;
-
-	// 預設登入按鈕顯示，登出按鈕隱藏
-	$('#nav-login').show();
-	$('#nav-logout').hide();
-
-	// 檢查是否已登入（從 token 判斷）
+	$('#nav-logout').hide(); // 隱藏登出按鈕
 	$.ajax({
 		url: "http://localhost:8080/api/user/checkLogin",
 		type: "GET",
@@ -98,17 +98,12 @@ function start() {
 				const username = sessionStorage.getItem("username");
 				$('#loginStatus').text(`歡迎，${username}`);
 				$('#nav-logout').show();
-
-				// 切換到產品列表畫面
 				$('#content > div').removeClass('active');
 				$('#products').addClass('active');
-				loadProducts(); // 載入產品列表
+				loadProducts();
 			} else {
 				isLoggedIn = false;
 				$('#loginStatus').text('未登入');
-				$('#nav-logout').hide();  // 隱藏帳戶登出
-
-				// 切換到登入畫面
 				$('#content > div').removeClass('active');
 				$('#login').addClass('active');
 			}
@@ -116,8 +111,6 @@ function start() {
 		error: function() {
 			isLoggedIn = false;
 			$('#loginStatus').text('未登入');
-			$('#nav-logout').hide();
-
 			$('#content > div').removeClass('active');
 			$('#login').addClass('active');
 		}
@@ -135,26 +128,18 @@ function start() {
 	$('.nav-link').click(function(e) {
 		e.preventDefault();
 		let target = $(this).data('target');
-		console.log('切換到畫面：', target);
-
-		// 如果點擊的是需要登入的頁面（cart 或 orders），先檢查是否登入
+		// 訂單及購物車需登入才能查看
 		if ((target === 'cart' || target === 'orders') && !isLoggedIn) {
 			alert('請先登入才能查看此頁面');
-			// 導向登入頁面
 			$('#content > div').removeClass('active');
 			$('#login').addClass('active');
 			return;
 		}
-
 		// 一般頁面切換
 		$('#content > div').removeClass('active');
 		$('#' + target).addClass('active');
 
-		if (target === 'products') {
-			console.log('呼叫 loadProducts()');
-			loadProducts();
-		}
-
+		if (target === 'products') loadProducts();
 		if (target === 'cart') updateCart();
 		if (target === 'orders') showOrders();
 	});
@@ -176,10 +161,8 @@ function start() {
 				$('#loginMessage').text('');
 				$('#loginStatus').text(`歡迎，${user}`);
 				sessionStorage.setItem("username", `${user}`);
-				$('#nav-login').hide(); // 登入成功後隱藏登入選項
 				$('#nav-logout').show();   // 顯示登出選項
 				alert("登入成功！");
-				// 切換畫面到產品列表
 				$('#content > div').removeClass('active'); // 隱藏所有內容區塊
 				$('#products').addClass('active');         // 顯示產品區塊
 				loadProducts();                            // 載入產品
@@ -253,34 +236,34 @@ function filterAndSortProducts() {
 	renderProductPage();
 	renderPagination();
 }
-
+/*
 function renderProducts(products) {
 	$('#productList').empty();
 	$.each(products, function(i, product) {
 		$('#productList').append(`
-      <div class="col-md-3 mb-4">
-        <div class="product-card h-100">
-          <img src="${product.image}" class="card-img-top" width="160" height="200"/>
-          <div class="card-body">
-            <h5 class="card-title">${product.title}</h5>
-            <p class="card-text text-info">價格：${product.price} 元</p>
-            <p class="card-text">數量：
-              <input type="number" id="qty${i}" value="1" min="1" max="${product.stock}" 
-                     class="form-control form-control-sm w-50 d-inline-block text-center">
-            </p>
-            <button class="btn btn-neon btn-sm mb-1 w-100" onclick="addToCart(${product.id}, qty${i})">
-              <i class="fa fa-cart-plus me-1"></i> 加入購物車
-            </button>
-            <button class="btn btn-outline-light btn-sm w-100" onclick="viewProductDetail(${product.id})">
-              查看商品
-            </button>
-          </div>
-        </div>
-      </div>
-    `);
+	  <div class="col-md-3 mb-4">
+		<div class="product-card h-100">
+		  <img src="${product.image}" class="card-img-top" width="160" height="200"/>
+		  <div class="card-body">
+			<h5 class="card-title">${product.title}</h5>
+			<p class="card-text text-info">價格：${product.price} 元</p>
+			<p class="card-text">數量：
+			  <input type="number" id="qty${i}" value="1" min="1" max="${product.stock}" 
+					 class="form-control form-control-sm w-50 d-inline-block text-center">
+			</p>
+			<button class="btn btn-neon btn-sm mb-1 w-100" onclick="addToCart(${product.id}, qty${i})">
+			  <i class="fa fa-cart-plus me-1"></i> 加入購物車
+			</button>
+			<button class="btn btn-outline-light btn-sm w-100" onclick="viewProductDetail(${product.id})">
+			  查看商品
+			</button>
+		  </div>
+		</div>
+	  </div>
+	`);
 	});
 }
-
+*/
 
 // 顯示當前頁面的產品
 function renderProductPage() {
@@ -358,18 +341,19 @@ function changePage(page) {
 	renderPagination();
 }
 
+// 單一商品明細頁
 function viewProductDetail(productId) {
-  $.ajax({
-    url: `http://localhost:8080/api/products/${productId}`,
-    type: "GET",
-    dataType: "json",
-    success: function (product) {
-      // 切換畫面
-      $('#content > div').removeClass('active');
-      $('#productDetail').addClass('active');
+	$.ajax({
+		url: `http://localhost:8080/api/products/${productId}`,
+		type: "GET",
+		dataType: "json",
+		success: function(product) {
+			// 切換畫面
+			$('#content > div').removeClass('active');
+			$('#productDetail').addClass('active');
 
-      // 主商品資訊
-      $('#productDetailContent').html(`
+			// 主商品資訊
+			$('#productDetailContent').html(`
         <div class="row product-detail-glass p-4 mb-4">
           <div class="col-md-5 text-center mb-3 mb-md-0">
             <img src="${product.image}" class="img-fluid product-detail-image rounded shadow" alt="${product.title}">
@@ -409,30 +393,27 @@ function viewProductDetail(productId) {
           <div id="recommendList" class="row"></div>
         </div>
       `);
-
-      
-
-      // 載入推薦商品
-      loadRecommendedProducts(productId);
-    },
-    error: function (xhr) {
-      alert("無法取得商品資料，請稍後再試");
-    }
-  });
+			// 載入推薦商品
+			loadRecommendedProducts(productId);
+		},
+		error: function(xhr) {
+			alert("無法取得商品資料，請稍後再試");
+		}
+	});
 }
 
 function loadRecommendedProducts(currentProductId) {
-  // 從現有 myproducts 中挑出其他 4 個隨機商品
-  let candidates = myproducts.filter(p => p.id !== currentProductId);
-  candidates = shuffleArray(candidates).slice(0, 4);
+	// 從現有 myproducts 中挑出其他 4 個隨機商品
+	let candidates = myproducts.filter(p => p.id !== currentProductId);
+	candidates = shuffleArray(candidates).slice(0, 4);
 
-  if (candidates.length === 0) {
-    $('#recommendList').html('<p class="text-muted">暫無推薦商品</p>');
-    return;
-  }
+	if (candidates.length === 0) {
+		$('#recommendList').html('<p class="text-muted">暫無推薦商品</p>');
+		return;
+	}
 
-  candidates.forEach((product, i) => {
-    $('#recommendList').append(`
+	candidates.forEach((product, i) => {
+		$('#recommendList').append(`
       <div class="col-md-3 col-sm-6 mb-3">
         <div class="product-card h-100 p-2">
           <img src="${product.image}" class="card-img-top" height="150" style="object-fit: cover;">
@@ -450,25 +431,26 @@ function loadRecommendedProducts(currentProductId) {
         </div>
       </div>
     `);
-  });
+	});
 }
 
 // 工具函式：隨機打亂陣列
 function shuffleArray(array) {
-  let arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+	let arr = [...array];
+	for (let i = arr.length - 1; i > 0; i--) {
+		const j = Math.floor(Math.random() * (i + 1));
+		[arr[i], arr[j]] = [arr[j], arr[i]];
+	}
+	return arr;
 }
-
-
+// 顯示訂單
 function showOrders() {
 	if (sessionStorage.getItem("username") == null) {
 		alert('user not login');
 		return;
 	}
+	$('#orderList').empty();
+	$('#itemList').empty();
 	$('#orderList').html(`
     <table class="table table-dark table-glass table-hover align-middle">
       <thead>
@@ -495,7 +477,7 @@ function showOrders() {
             <td>${order.username}</td>
             <td>${order.orderTime}</td>
             <td>
-              <button class="btn btn-outline-info btn-sm" onclick="showDetails(${order.id})">
+              <button class="btn btn-outline-info btn-sm" onclick="showItemDetails(${order.id})">
                 <i class="fa fa-eye"></i>
               </button>
               <button class="btn btn-outline-danger btn-sm" onclick="deleteOrder(${order.id})">
@@ -511,8 +493,8 @@ function showOrders() {
 		}
 	});
 }
-
-
+/*
+// 顯示訂單
 function showDetails(orderid) {
 	$('#orderList').empty();
 	$('#orderList').append(`
@@ -549,7 +531,8 @@ function showDetails(orderid) {
 	});
 	showItemDetails(orderid);
 }
-
+*/
+// 刪除訂單
 function deleteOrder(orderid) {
 	if (!confirm("確定要刪除這筆訂單嗎？")) return;
 	$.ajax({
@@ -572,6 +555,7 @@ function deleteOrder(orderid) {
 	});
 }
 
+// 顯示訂單商品明細
 function showItemDetails(orderid) {
 	$('#itemList').empty();
 	$('#itemList').append(`
@@ -614,6 +598,7 @@ function showItemDetails(orderid) {
 	});
 }
 
+// 刪除訂單商品明細
 function deleteOrderItem(orderid, orderItemId) {
 	if (!confirm("確定要刪除此訂單商品嗎？")) return;
 
@@ -636,14 +621,18 @@ function deleteOrderItem(orderid, orderItemId) {
 		}
 	});
 }
-
+// 加入購物車
 function addToCart(productId, qty) {
+	// 判斷是否已登入
+	if (!isLoggedIn) {
+		alert('請先登入才能加入購物車');
+		$('#content > div').removeClass('active');
+		$('#login').addClass('active');
+		return;
+	}
 	const quantity = parseInt($(qty).val());
-
-	// 先從 myproducts 找
+	// 先從 myproducts 找,如果列表裡沒有，再打 API 拿
 	let product = myproducts.find(p => p.id === productId);
-
-	// 如果列表裡沒有，再打 API 拿
 	if (!product) {
 		$.ajax({
 			url: `http://localhost:8080/api/products/${productId}`,
@@ -670,13 +659,12 @@ function addToCart(productId, qty) {
 		updateCart();
 	}
 }
-
+// 登出
 function logout() {
 	localStorage.removeItem("token");
 	sessionStorage.removeItem("username");
 	isLoggedIn = false;
 	$('#loginStatus').text('未登入');
-	$('#nav-login').show();
 	$('#nav-logout').hide();
 	$('#content > div').removeClass('active');
 	$('#login').addClass('active');
